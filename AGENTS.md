@@ -8,6 +8,11 @@ and reports **rate (s/d)**, **beat error (ms)**, **amplitude (°)**, **BPH**, an
 an acoustic watch ID. The user is learning watchmaking — explain findings in
 plain language, not just numbers.
 
+Watch purchases, arrival checklists and per-watch test plans live in
+`watches/watches.md`, with the ad photos next to it. It is a ledger of what was
+bought and measured, **not** watch profiles: those are still only created by
+"+ Name Watch" in the app.
+
 ## Commands
 
 ```sh

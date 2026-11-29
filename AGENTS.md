@@ -184,6 +184,12 @@ not absolute truth.
 | Giroxa | 28,800 | +9 ± 13 | 3.3 |
 | Watex | 28,800 | −127 ± 7 | 1.7 |
 | Mondaine (stress case) | 18,000 | −256 | 2.8 (varies a lot) |
+| Farren AS1803 dial-down | 18,000 | +256 | 1.7 |
+| Farren AS1803 dial-up 06:39 | 18,000 | −93 | 2.2 |
+| Farren AS1803 dial-up 07:32 | 18,000 | +122 | 23.0 (bad take, see audit below) |
+
+The three Farren AS1803 rows were added from the 29 Nov 2026 audit (recordings
+path at 750/4500); the rest are the original dial-up app readings.
 
 The beat-error anchor reads ~1–2 ms high on a few watches (e.g. Certina,
 Pobeda); for stud adjustments, compare changes on the same watch/position, not

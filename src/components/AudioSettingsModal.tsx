@@ -56,6 +56,11 @@ export const AudioSettingsModal: React.FC<Props> = ({
 
   // Convert linear peak to percentage for VU meter
   const peakPct = Math.min(100, Math.round(currentPeak * 100));
+  // The bar clamps at 100 %, so a clipped input (peak 1.03) used to look
+  // exactly like a loud-but-clean one. A clipped click has a flat top, which
+  // moves the "loudest sample" pick and hides the real burst shape, so it is
+  // worth calling out explicitly.
+  const clipping = currentPeak >= 0.99;
   const threshPct = Math.min(
     100,
     Math.round((localSettings.autoThreshold ? adaptiveThreshold : localSettings.sensitivityThreshold) * 100)
@@ -94,8 +99,16 @@ export const AudioSettingsModal: React.FC<Props> = ({
                 <Volume2 className="w-3.5 h-3.5 text-[#78350f]" /> Live Signal Peak:
               </span>
               <span className="text-stone-800">
-                Peak: <strong className="text-[#92400e]">{peakPct}%</strong> · Trigger at:{' '}
-                <strong className="text-amber-800">{threshPct}%</strong>
+                Peak:{' '}
+                <strong className={clipping ? 'text-rose-700' : 'text-[#92400e]'}>
+                  {Math.round(currentPeak * 100)}%
+                </strong>
+                {clipping && (
+                  <span className="ml-1 px-1 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">
+                    CLIP
+                  </span>
+                )}{' '}
+                · Trigger at: <strong className="text-amber-800">{threshPct}%</strong>
               </span>
             </div>
 
@@ -104,7 +117,11 @@ export const AudioSettingsModal: React.FC<Props> = ({
               {/* Peak fill */}
               <div
                 className={`h-full transition-all duration-75 ${
-                  peakPct >= threshPct ? 'bg-gradient-to-r from-[#b45309] to-emerald-600' : 'bg-stone-400'
+                  clipping
+                    ? 'bg-rose-500'
+                    : peakPct >= threshPct
+                      ? 'bg-gradient-to-r from-[#b45309] to-emerald-600'
+                      : 'bg-stone-400'
                 }`}
                 style={{ width: `${peakPct}%` }}
               />
@@ -120,6 +137,13 @@ export const AudioSettingsModal: React.FC<Props> = ({
               <span className="text-amber-800 font-semibold">▲ Trigger Threshold</span>
               <span>100% Clip</span>
             </div>
+            {clipping && (
+              <p className="text-[10px] font-mono text-rose-700 leading-snug">
+                Input is over full scale — the click tops are flattened and the burst shape is
+                lost. Lower the gain (or move the pickup back) until the peak sits around
+                60–80 %; raising the threshold does not fix clipping.
+              </p>
+            )}
 
             {/* Signal-to-noise: peak over the detector's noise floor. A direct
                 piezo needs ~40 dB+ here; ~30 dB means the ADC/preamp, not the

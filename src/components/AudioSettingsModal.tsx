@@ -104,7 +104,13 @@ export const AudioSettingsModal: React.FC<Props> = ({
                   {Math.round(currentPeak * 100)}%
                 </strong>
                 {clipping && (
-                  <span className="ml-1 px-1 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">
+                  // Inline, no padding: the modal is vertically centred, so an
+                  // element that changes the row height makes the whole panel
+                  // jump as the level crosses full scale.
+                  <span
+                    className="ml-1 font-bold text-rose-700"
+                    title="Input is over full scale: the click tops are flattened. Lower the gain (or move the pickup back) until the peak sits at 60-80 %; raising the threshold does not help."
+                  >
                     CLIP
                   </span>
                 )}{' '}
@@ -137,13 +143,7 @@ export const AudioSettingsModal: React.FC<Props> = ({
               <span className="text-amber-800 font-semibold">▲ Trigger Threshold</span>
               <span>100% Clip</span>
             </div>
-            {clipping && (
-              <p className="text-[10px] font-mono text-rose-700 leading-snug">
-                Input is over full scale — the click tops are flattened and the burst shape is
-                lost. Lower the gain (or move the pickup back) until the peak sits around
-                60–80 %; raising the threshold does not fix clipping.
-              </p>
-            )}
+
 
             {/* Signal-to-noise: peak over the detector's noise floor. A direct
                 piezo needs ~40 dB+ here; ~30 dB means the ADC/preamp, not the

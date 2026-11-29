@@ -258,14 +258,20 @@ export class AudioEngine {
         now
       );
 
+      // Use the configured sensor chain, not hard-coded corners. These used
+      // to be 2200/3600 while the UI (and the documented default) said
+      // 750/4500, so moving the pallet-filter slider had no effect after the
+      // next mic restart — and a bare piezo, whose clicks live at 8-13 kHz,
+      // stayed starved at 3600 Hz (measured: 53 % of beats detected, never
+      // locked; at 10 kHz, 100 % and an 18,000 lock).
       this.highPassNode = this.audioCtx.createBiquadFilter();
       this.highPassNode.type = 'highpass';
-      this.highPassNode.frequency.setValueAtTime(2200, now);
+      this.highPassNode.frequency.setValueAtTime(this.audioSettings.highPassCutoff, now);
       this.highPassNode.Q.setValueAtTime(0.707, now);
 
       this.bandPassNode = this.audioCtx.createBiquadFilter();
       this.bandPassNode.type = 'bandpass';
-      this.bandPassNode.frequency.setValueAtTime(3600, now);
+      this.bandPassNode.frequency.setValueAtTime(this.audioSettings.bandPassFreq, now);
       this.bandPassNode.Q.setValueAtTime(2.2, now);
 
       this.analyserNode = this.audioCtx.createAnalyser();
@@ -347,9 +353,19 @@ export class AudioEngine {
       now
     );
 
+    // Same chain as the microphone: a recording played while the simulator
+    // graph is running used to bypass the pallet filter entirely (400 Hz
+    // high-pass, no band-pass), so the same file measured differently
+    // depending on which mode happened to be active.
     this.highPassNode = this.audioCtx.createBiquadFilter();
     this.highPassNode.type = 'highpass';
-    this.highPassNode.frequency.setValueAtTime(400, now);
+    this.highPassNode.frequency.setValueAtTime(this.audioSettings.highPassCutoff, now);
+    this.highPassNode.Q.setValueAtTime(0.707, now);
+
+    this.bandPassNode = this.audioCtx.createBiquadFilter();
+    this.bandPassNode.type = 'bandpass';
+    this.bandPassNode.frequency.setValueAtTime(this.audioSettings.bandPassFreq, now);
+    this.bandPassNode.Q.setValueAtTime(2.2, now);
 
     this.analyserNode = this.audioCtx.createAnalyser();
     this.analyserNode.fftSize = 1024;
@@ -360,8 +376,9 @@ export class AudioEngine {
     this.simTargetNode = this.audioCtx.createGain();
     this.simTargetNode.connect(this.gainNode);
     this.gainNode.connect(this.highPassNode);
-    this.highPassNode.connect(this.analyserNode);
-    this.highPassNode.connect(this.processorNode);
+    this.highPassNode.connect(this.bandPassNode);
+    this.bandPassNode.connect(this.analyserNode);
+    this.bandPassNode.connect(this.processorNode);
 
     // Simulator speaker monitoring connection
     this.simTargetNode.connect(this.monitorGainNode);

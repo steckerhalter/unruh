@@ -44,9 +44,12 @@ it, and keep to `~/code` (never look in other home folders for recordings).
   picker; `src/services/watchFingerprintEngine.ts` — profiles/matching.
 - `src/types/timegrapher.ts` — shared types (`BeatMeasurement`, `WatchConfig`, …).
 
-Signal path: mic/recording → gain → 400 Hz high-pass → analyser +
+Signal path: mic/recording → gain → high-pass → pallet band-pass → analyser +
 `ScriptProcessor(2048)` → 0.5 ms envelope → 5× noise-floor threshold → gated
-beat detection → `BeatMeasurement`.
+beat detection → `BeatMeasurement`. Both filters come from `AudioSettings`
+(`highPassCutoff`, `bandPassFreq`; default 750 Hz / 4500 Hz, Q 2.2), and the
+microphone and simulator graphs use the same chain so a recording measures the
+same whichever mode is active.
 
 ### Detection invariants (do not regress these)
 
@@ -245,6 +248,25 @@ Consequences recorded here:
   28,800 at every setting from 3 to 16 kHz, though the snippet peak fell from
   0.016 to 0.006 (−9 dB) as the filter moved off its click band. A high-beat
   movement starved at the wrong setting is the failure to watch for.
+
+Audit, 29 Nov 2026 (all 17 recordings, 750/4500, playback path, 0 resets
+unless noted): 14/17 lock their expected BPH with 99–100 % of beats detected
+and beat errors within the table above. The exceptions are worth knowing:
+
+- **Zim 2602 piezo** — the one file that needs the pallet filter moved: at
+  3600 Hz it detects 42 % of beats and never locks; 4500 Hz 53 %; **7000 Hz
+  84 %; 10000 Hz 100 % with zero resets and an 18,000 lock**. This is the
+  documented "bare piezo 8–13 kHz" case.
+- **Zim 2602 codensator mic** (noisy) — 94 % at 4500, 84 % at 3600, 70 % with
+  no band-pass. The band-pass is doing real work here.
+- **Farren AS1803 dial-up 07:32** — a genuinely bad take (≈23 ms beat error):
+  it flaps through 25,200/28,800/21,600 for ~20 s before settling on 18,000.
+  The 06:39 and dial-down takes of the same watch are clean (2.2 and 1.7 ms).
+  Treat it as a mid-adjustment sample, not a regression target.
+
+Before this audit the filter values were hard-coded (2200/3600 on the mic path,
+400 with no band-pass on the simulator path), so the pallet-filter slider had
+no lasting effect and the piezo file could not be measured at all.
 
 ## Synthetic fixtures
 

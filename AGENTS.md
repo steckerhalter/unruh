@@ -301,6 +301,13 @@ Off by default. Toggle it in **Calibration & Filter → Capture**.
   A full-rate replay matches the engine's recorded lift to 0.16 ms mean error.
 - **Clear** in the panel rotates the file (`POST …/__unruh-debug/reset`) to
   `live-<timestamp>.ndjson` instead of truncating, so runs can be compared.
+- **Transport limit**: batches are chunked to <48 KiB and posted *without*
+  `keepalive`; the browser caps a keep-alive body at 64 KiB, and one full-rate
+  snippet line is ~9 KB, so a one-second batch sits right at the edge. On
+  29 Nov a 30-line/280 KB batch was rejected, the unsent lines were prepended
+  to the next attempt, and the capture went silent while the panel still said
+  "live" — `fetch` failures are retried, so the backlog only grows. A reload
+  is the only recovery; the in-memory backlog is lost.
 - Envelope values are 0–255 *per beat*; the absolute level is in `peak`, so
   gain/contact changes stay visible.
 - **Amplitude uncertainty** `±x°` next to the amplitude comes from the IQR of

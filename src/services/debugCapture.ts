@@ -322,6 +322,34 @@ export function recordDebugBeat(beat: BeatMeasurement, ctx: DebugBeatContext): v
   if (lines.length >= MAX_PENDING) void flush();
 }
 
+/**
+ * Post one batch, with a timeout so a stalled request cannot wedge the sink.
+ *
+ * Why not `keepalive`: the browser caps a keep-alive body at 64 KiB, and a
+ * full-rate snippet line is ~9 KB, so a one-second batch (6 beats) already
+ * sits at that edge. Once a batch went over, the fetch was rejected, the
+ * unsent lines were prepended to the next batch, and every later attempt
+ * failed too — the capture went silent while the panel still said "live".
+ * This is exactly what happened on 29 Nov with "full 48 kHz snippets" on.
+ */
+const MAX_POST_BYTES = 48 * 1024;
+const POST_TIMEOUT_MS = 8000;
+
+async function postBatch(body: string): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), POST_TIMEOUT_MS);
+  try {
+    const res = await fetch(devSinkUrl, {
+      method: 'POST',
+      body,
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function flush(): Promise<void> {
   // Awaiting an in-flight flush is what makes Stop -> Clear deterministic:
   // without it the reset POST could rotate the file before the last batch
@@ -333,22 +361,25 @@ function flush(): Promise<void> {
     return Promise.resolve();
   }
 
-  const batch = lines;
-  lines = [];
   flushPromise = (async () => {
     try {
-      const res = await fetch(devSinkUrl, {
-        method: 'POST',
-        body: batch.join('\n') + '\n',
-        keepalive: true,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Send in chunks below the request cap. Lines are only dropped once the
+      // chunk that carried them has been acknowledged.
+      while (lines.length > 0) {
+        let bytes = 0;
+        let n = 0;
+        while (n < lines.length && (n === 0 || bytes + lines[n].length + 1 <= MAX_POST_BYTES)) {
+          bytes += lines[n].length + 1;
+          n += 1;
+        }
+        await postBatch(lines.slice(0, n).join('\n') + '\n');
+        lines.splice(0, n);
+      }
       sink = config.enabled ? 'live' : 'off';
       lastError = null;
     } catch (err) {
-      // Keep the lines: the panel can still download them, which is the whole
-      // point when the dev server is not running.
-      lines = batch.concat(lines);
+      // Keep the unsent lines: the panel can still download them, which is
+      // the whole point when the dev server is not running.
       trimBuffer();
       sink = config.enabled ? 'buffering' : 'off';
       lastError = err instanceof Error ? err.message : String(err);

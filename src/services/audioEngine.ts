@@ -104,6 +104,16 @@ export class AudioEngine {
   // before it is applied, so one noisy window cannot flip 18k <-> 19.8k.
   private pendingBph: number | null = null;
   private pendingBphStreak: number = 0;
+  /**
+   * True when the last detected beat was rejected by the 0.5-1.5·T phase
+   * test. Those beats still increment the counter but never reach onBeat, so
+   * a capture that looks like "missing beats" is really this path. Recorded
+   * in the debug capture: it is the difference between a watch that skips and
+   * a detector whose prediction drifted.
+   */
+  private lastBeatWasPhaseReset = false;
+  /** Cumulative count of beats dropped by the phase test (for captures). */
+  private phaseResetCount = 0;
 
   // Simulation parameters
   private _simRate = 0;
@@ -575,6 +585,7 @@ export class AudioEngine {
 
   private handleDetectedBeatFromRing(globalTriggerSample: number, sampleRate: number) {
     this.beatCounter++;
+    this.lastBeatWasPhaseReset = false;
     const now = performance.now();
 
     const samplesAgo = this.totalProcessedSamples + 2048 - globalTriggerSample;
@@ -723,6 +734,8 @@ export class AudioEngine {
           currentHalfPeriodMs < targetPeriodMs * 0.50
       ) {
         this.previousHalfPeriodMs = 0;
+        this.lastBeatWasPhaseReset = true;
+        this.phaseResetCount++;
         // A skipped beat breaks the phase: restart the grid/recovery.
         this.recentBeatTimesMs = [];
         this.predictionSample = null;
@@ -860,8 +873,10 @@ export class AudioEngine {
     // Predict the next beat from the grid; the gated detector will then take
     // the loudest impact near that prediction.
     if (rateGrid) {
+      // nextDeltaMs carries the tick/tock term; slopeMs alone put the gate on
+      // the wrong side of the beat whenever the beat error was large.
       this.predictionSample =
-        beatGlobalSample + Math.round((rateGrid.slopeMs / 1000) * sampleRate);
+        beatGlobalSample + Math.round((rateGrid.nextDeltaMs / 1000) * sampleRate);
       this.gateHalfSamples = Math.round(((rateGrid.slopeMs * 0.25) / 1000) * sampleRate);
     } else {
       this.predictionSample = null;
@@ -1119,7 +1134,7 @@ export class AudioEngine {
   private computeGrid(
     timesMs: number[],
     windowBeats: number
-  ): { slopeMs: number; beatErrorMs: number; rate: number } | null {
+  ): { slopeMs: number; nextDeltaMs: number; beatErrorMs: number; rate: number } | null {
     const n = Math.min(timesMs.length, windowBeats);
     if (n < 8) return null;
 
@@ -1158,8 +1173,29 @@ export class AudioEngine {
     }
 
     const targetMs = 3600000 / this.watchConfig.effectiveBph;
+
+    // Interval to the NEXT beat, including the tick/tock term. The grid fits
+    // t_i = a + b·i + c·(-1)^i, so consecutive intervals alternate b ± 2c and
+    // a prediction that uses b alone is wrong by 2c every other beat. That is
+    // negligible for a few ms of beat error, but at the Irax's ~45 ms (29 Nov,
+    // dial-down) 2c is wider than the ±0.25·T gate: the gate clipped the burst,
+    // every other beat was dropped by the 0.5-1.5·T phase test, and the rate /
+    // beat error were then computed from the surviving subset (measured
+    // 5.4 beats/s instead of 6.0, 15 % of beats discarded).
+    const lastIdx = indices[indices.length - 1];
+    const pLast = lastIdx % 2 === 0 ? 1 : -1;
+    const pNext = (lastIdx + 1) % 2 === 0 ? 1 : -1;
+    const predicted = fit.b + fit.c * (pNext - pLast);
+    // A wild beat error must not push the gate off the beat entirely; fall
+    // back to the mean period if the corrected interval leaves the window.
+    const nextDeltaMs =
+      Number.isFinite(predicted) && predicted > fit.b * 0.4 && predicted < fit.b * 1.6
+        ? predicted
+        : fit.b;
+
     return {
       slopeMs: fit.b,
+      nextDeltaMs,
       beatErrorMs: Math.min(49.9, Math.max(0, 2 * Math.abs(fit.c))),
       rate: Math.max(-3600, Math.min(3600, ((targetMs - fit.b) / targetMs) * 86400)),
     };
@@ -1572,6 +1608,10 @@ export class AudioEngine {
       backgroundNoiseLevel: +this.backgroundNoiseLevel.toFixed(5),
       adaptiveThreshold: +this.adaptiveThreshold.toFixed(5),
       recentIntervalsMs: this.recentIntervalsMs.slice(-25).map((v) => +v.toFixed(2)),
+      pendingBph: this.pendingBph,
+      pendingBphStreak: this.pendingBphStreak,
+      lastBeatWasPhaseReset: this.lastBeatWasPhaseReset,
+      phaseResetCount: this.phaseResetCount,
       recentBeatErrorsMs: this.recentBeatErrorsMs.map((v) => +v.toFixed(2)),
       recentCycleRates: this.recentCycleRates.slice(-10).map((v) => +v.toFixed(1)),
       beatCounter: this.beatCounter,

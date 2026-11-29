@@ -129,6 +129,9 @@ export default function App() {
               ? 'recording'
               : 'synth'
             : 'mic',
+          pendingBph: diagnostics.pendingBph,
+          pendingBphStreak: diagnostics.pendingBphStreak,
+          phaseResetCount: diagnostics.phaseResetCount,
         });
       }
     };

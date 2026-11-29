@@ -62,6 +62,11 @@ reintroduces jitter or wrong BPH.
 3. **Rate/BPH**: robust 3-parameter grid (`t = a + b·i + c·(−1)^i`) over
    **48 beats**, with outlier rejection. A beat is only ~0.2 s, so 1 ms of
    jitter = ~430 s/d; the long window is what makes the display stable.
+   The **next-beat prediction must include the tick/tock term** (`b ± 2c`),
+   not just `b`: with a large beat error the `b`-only prediction sits half a
+   gate off the beat, the ±0.25·T gate clips the burst and every other beat is
+   then dropped by the 0.5–1.5·T phase test. Measured 29 Nov 2026 on the Irax
+   dial-down: 5.4 beats/s detected instead of 6.0, 15 % of beats discarded.
 4. **Beat error**: median of even-vs-odd residuals over **16 beats**, referred
    to the long-window rate slope (robust to single bad beats).
 5. **Amplitude**: computed from unlock→banking lift time using a **median lift
@@ -114,6 +119,31 @@ future landmark change with a full-rate capture (panel → "full 48 kHz
 snippets") and replay before/after. The grouping logic is exact on the
 synthesizer (≤0.05 ms), but the synthesizer clamps its own lift time to
 2.9–15 ms, so it cannot reproduce this case.
+
+## Measured: Irax dial-down, 29 Nov 2026 (live mic, 7 min)
+
+The capture (`.unruh-debug/live.ndjson`, `resets`/`cand` fields added this day)
+showed a stable alternation of **121/212 ms** intervals (a pair sums to 333 ms =
+2 × 21,600 bph), beat error drifting **37–47 ms**, and **173 of 1193 beats
+(15 %) discarded** by the 0.5–1.5×T phase test. `dt` (gate completion) was
+almost always 4×2048 samples ≈ 170.7 ms, i.e. the gate, not the watch, set the
+cadence.
+
+Reproduced offline with the synthesizer fed through the engine: a **21,600 bph**
+train with a **45 ms** beat error gives 121.7/211.7 ms, 5.4 beats/s and 15 %
+phase resets — the same numbers. An **18,000 bph** train with the same 45 ms
+beat error gives 155/245 ms and still locks 18,000. So the 21,600 readout is
+what the input contained; on an EB 8800 (18,000 nominal) that pattern is the
+signature of a **double-beat / gallop** (an extra escapement trip, ~1 in 5
+beats), not a BPH-selection bug. Confirm with a full-rate capture before
+servicing: the extra trip is visible as a second unlock in the 70 ms snippet.
+
+Root cause of the 15 % loss: the next-beat prediction used the grid slope `b`
+only, ignoring the tick/tock term `±2c` (≈45 ms here). With the gate ±0.25·T =
+±41.7 ms that put the gate half a gate off every other beat. Now fixed in
+`computeGrid` (`nextDeltaMs`); the same synthetic case detects 6.0 beats/s with
+**0** phase resets and all reference recordings are unchanged (±1 ms beat
+error, same BPH).
 
 ## Product invariants (user decisions)
 

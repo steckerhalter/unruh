@@ -32,6 +32,15 @@ export interface DebugBeatContext {
   threshold: number;
   /** Which input produced the beat — runs are easier to compare when labelled. */
   source: DebugSource;
+  /**
+   * Auto-BPH candidate the engine is currently accumulating votes for (null
+   * when the current preset is settled). Without this a capture shows the
+   * reported BPH but not whether it is locked, still voting, or oscillating.
+   */
+  pendingBph?: number | null;
+  pendingBphStreak?: number;
+  /** Beats so far dropped by the 0.5-1.5·T phase test (never reported). */
+  phaseResetCount?: number;
 }
 
 export interface DebugBeatRecord {
@@ -52,6 +61,11 @@ export interface DebugBeatRecord {
   src: DebugSource;
   noise: number;
   thr: number;
+  /** Auto-BPH candidate being voted on at this beat (omitted when settled). */
+  cand?: number | null;
+  streak?: number;
+  /** Cumulative phase-resets (beats detected but dropped, not reported). */
+  resets?: number;
   peak?: number; // absolute envelope peak of the snippet
   env?: number[]; // 70 ms envelope, ~1 kHz, 0..255 relative to this beat's peak
   pcm?: string; // optional full-rate snippet: base64 Int16, normalized by `peak`
@@ -278,6 +292,11 @@ export function recordDebugBeat(beat: BeatMeasurement, ctx: DebugBeatContext): v
     noise: +ctx.noise.toFixed(5),
     thr: +ctx.threshold.toFixed(5),
   };
+  if (ctx.pendingBph != null) {
+    record.cand = ctx.pendingBph;
+    record.streak = ctx.pendingBphStreak ?? 0;
+  }
+  if (ctx.phaseResetCount !== undefined) record.resets = ctx.phaseResetCount;
 
   if (beat.waveformSnippet && beat.waveformSnippet.length > 0) {
     if (config.fullSnippets && fullSnippets < MAX_FULL_SNIPPETS) {

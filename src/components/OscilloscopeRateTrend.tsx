@@ -283,12 +283,17 @@ export const OscilloscopeRateTrend: React.FC<Props> = ({
         }
       }
 
-      let step = 10;
-      if (yRange > 250) step = 50;
-      else if (yRange > 120) step = 25;
-      else if (yRange > 60) step = 10;
-      else if (yRange > 25) step = 5;
-      else step = 2;
+      // Pick a "nice" label step from the pixel height, not from fixed
+      // thresholds: the old ladder topped out at 50 s/d, so an out-of-range
+      // trace (thousands of s/d) drew dozens of overlapping labels. Aim for
+      // 4-6 gridlines whatever the range is.
+      const labelTarget = Math.max(3, Math.min(6, Math.floor(plotHeight / 40)));
+      const rawStep = yRange / labelTarget;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(rawStep, 1e-6))));
+      const normalizedStep = rawStep / magnitude;
+      const niceStep =
+        normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10;
+      const step = Math.max(1, niceStep * magnitude);
 
       const firstGridVal = Math.ceil(minY / step) * step;
       for (let r = firstGridVal; r <= maxY; r += step) {
@@ -364,8 +369,14 @@ export const OscilloscopeRateTrend: React.FC<Props> = ({
           ctx.stroke();
         };
 
-        drawTrace('rgba(194, 120, 3, 0.22)', 4);
-        drawTrace('#b45309', 2.25);
+        drawTrace('rgba(194, 120, 3, 0.22)', 3);
+        drawTrace('#b45309', 1.6);
+
+        // Dots only when there is room for them. At 5 beats/s a 1-minute
+        // window puts 300 points in ~900 px, so 2.5 px dots merged into a
+        // thick band on top of the line; the trace alone reads better there.
+        const pxPerPoint = plotWidth / Math.max(1, points.length);
+        const showDots = pxPerPoint >= 5;
 
         for (let i = 0; i < points.length; i++) {
           const p = points[i];
@@ -376,9 +387,10 @@ export const OscilloscopeRateTrend: React.FC<Props> = ({
             ctx.fillRect(p.x - 1, edgeY - 1.5, 2, 3);
             continue;
           }
+          if (!showDots) continue;
           ctx.fillStyle = p.isTick ? '#d97706' : '#78350f';
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
           ctx.fill();
         }
       }

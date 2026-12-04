@@ -101,7 +101,11 @@ export default function App() {
 
   // Initialize Audio Engine once
   useEffect(() => {
-    const engine = new AudioEngine();
+    // Hand the persisted calibration to the engine at construction. The engine
+    // defaulted to DEFAULT_AUDIO_SETTINGS while the UI showed the remembered
+    // values, so the first mic start used unity gain (and the default 750/4500
+    // filters) until a slider was moved and pushed an update.
+    const engine = new AudioEngine(audioSettings, watchConfig);
     engineRef.current = engine;
     (window as unknown as Record<string, unknown>).__globalAudioEngine = engine;
 

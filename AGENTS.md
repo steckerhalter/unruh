@@ -162,7 +162,11 @@ error, same BPH).
 ## Audio settings: live, remembered
 
 Calibration has **no Save button** (user decision, 4 Dec 2026): every control
-applies as it is moved and is written to localStorage
+applies as it is moved and is written to localStorage. The persisted values are
+passed to the `AudioEngine` **constructor** — constructing it bare left the
+first mic start at unity gain and the default 750/4500 filters while the panel
+showed the remembered numbers, until a slider was nudged. Settings are also
+written to localStorage
 (`chronoscope_audio_settings_v1`, range-checked on load in
 `src/services/audioSettingsStore.ts`). Moving a slider must update the level
 meter immediately — the panel is the only way to judge gain on a live input.

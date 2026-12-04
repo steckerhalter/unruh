@@ -77,6 +77,12 @@ reintroduces jitter or wrong BPH.
    dial-down: 5.4 beats/s detected instead of 6.0, 15 % of beats discarded.
 4. **Beat error**: median of even-vs-odd residuals over **16 beats**, referred
    to the long-window rate slope (robust to single bad beats).
+   **Rate needs ≥16 beats in the window too** (`RATE_MIN_BEATS`): below that
+   one interval of timing noise is worth more than the whole display range.
+   Right after a BPH lock the grid restarts with a handful of beats, and the
+   4 Dec live captures showed +47 s/d walking down to +20 within a second —
+   and the early runaway reaching the ±3600 sanity cap. Both the grid value
+   and the short cycle median are held back until the window refills.
 5. **Amplitude**: computed from unlock→banking lift time using a **median lift
    time over ~16 beats** (the drop is buried in ringing on cheap movements).
    The Banking marker is the loudest peak of the main burst after the unlock

@@ -89,6 +89,13 @@ export class AudioEngine {
   // 1 ms timing wobble is already ~430 s/d. 48 beats (~10 s at 18,000 bph)
   // averages that away while still tracking regulator adjustments.
   private readonly RATE_WINDOW_BEATS = 48;
+  // Below this the window is too short to trust: one interval of timing noise
+  // is worth ~430 s/d, and right after a BPH lock the grid has only a handful
+  // of beats. The first live captures of this session showed the display at
+  // the ±3600 s/d sanity cap for ~1.5-2 s after lock (and again at each 25 s
+  // BPH flip) before settling; from 16 beats the median is stable enough that
+  // no cap is hit unless the input really is broken.
+  private readonly RATE_MIN_BEATS = 16;
   // Beat error is a tick-vs-tock comparison, so it only needs a few beats.
   private readonly ERROR_WINDOW_BEATS = 16;
   // Recent unlock→drop spans, used as a median for the amplitude (= an
@@ -818,7 +825,7 @@ export class AudioEngine {
         this.recentCycleRates.shift();
       }
 
-      if (this.recentCycleRates.length >= 3) {
+      if (this.recentCycleRates.length >= 3 && this.recentBeatTimesMs.length >= this.RATE_MIN_BEATS) {
         // Median rather than a trimmed mean: on a pin-lever an occasional
         // interrupted cycle produces a huge outlier, and the mean let several
         // of them pull the displayed rate around. The median ignores them.
@@ -836,7 +843,12 @@ export class AudioEngine {
     // Beat error uses a short window (it is a tick-vs-tock comparison); the
     // rate uses a long window so mechanical jitter is averaged out.
     if (robustBeatError !== null) beatErrorMs = robustBeatError;
-    if (rateGrid) rateErrorSecondsPerDay = rateGrid.rate;
+    // Same rule for the grid value: a 6-beat grid right after a lock woke the
+    // capture up with +47 s/d on the ZIM and then walked to +20 over the next
+    // second (4 Dec). Hold the last good value until the window refills.
+    if (rateGrid && this.recentBeatTimesMs.length >= this.RATE_MIN_BEATS) {
+      rateErrorSecondsPerDay = rateGrid.rate;
+    }
 
     this.previousHalfPeriodMs = currentHalfPeriodMs;
     this.lastBeatSampleTime = beatGlobalSample;

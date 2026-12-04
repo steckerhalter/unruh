@@ -159,6 +159,22 @@ only, ignoring the tick/tock term `±2c` (≈45 ms here). With the gate ±0.25·
 **0** phase resets and all reference recordings are unchanged (±1 ms beat
 error, same BPH).
 
+## Audio settings: live, remembered
+
+Calibration has **no Save button** (user decision, 4 Dec 2026): every control
+applies as it is moved and is written to localStorage
+(`chronoscope_audio_settings_v1`, range-checked on load in
+`src/services/audioSettingsStore.ts`). Moving a slider must update the level
+meter immediately — the panel is the only way to judge gain on a live input.
+
+Only a **device change** restarts the input (`startMicrophone` resets the
+detector and therefore disturbs a running capture); everything else goes
+through `updateAudioSettings` on the live nodes. Gain is shown in **dB**
+(`gainMultiplier = 10^(dB/20)`, slider −40…+74 dB) because that is how an audio
+chain is judged; the multiplier stays visible next to it. The gain applies to
+the live input only — recordings are normalised to a fixed peak in
+`startRecording`.
+
 ## Product invariants (user decisions)
 
 - Watch profiles are created **only** by explicit user action (“Name Watch”).

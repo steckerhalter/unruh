@@ -35,6 +35,7 @@ import { WaveformViewer } from './components/WaveformViewer';
 import { PositionTester } from './components/PositionTester';
 import { WatchIdentificationCard } from './components/WatchIdentificationCard';
 import { AudioSettingsModal } from './components/AudioSettingsModal';
+import { loadAudioSettings, saveAudioSettings } from './services/audioSettingsStore';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { DebugCapturePanel } from './components/DebugCapturePanel';
@@ -68,7 +69,9 @@ export default function App() {
 
   // Settings
   const [watchConfig, setWatchConfig] = useState<WatchConfig>(DEFAULT_WATCH_CONFIG);
-  const [audioSettings, setAudioSettings] = useState<AudioSettings>(DEFAULT_AUDIO_SETTINGS);
+  // Calibration is remembered across sessions (no Save button); loaded values
+  // are range-checked in audioSettingsStore.
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => loadAudioSettings());
 
   // Simulator Configuration
   const [simConfig, setSimConfig] = useState<SimulatorConfig>(DEFAULT_SIMULATOR_CONFIG);
@@ -371,20 +374,41 @@ export default function App() {
     }
   };
 
-  const handleSaveAudioSettings = (newSettings: AudioSettings) => {
-    setAudioSettings(newSettings);
-    if (engineRef.current) {
-      engineRef.current.updateAudioSettings(newSettings);
-      if (newSettings.autoFilter && isRunning) {
-        engineRef.current.startAutoCalibration();
-      }
-      if (!isSimulating && isRunning) {
-        setIsInitializing(true);
-        engineRef.current.startMicrophone(newSettings.deviceId);
-        setTimeout(() => {
-          setIsInitializing(false);
-        }, newSettings.warmUpDelay);
-      }
+  // Settings apply as you move them and persist immediately; only a device
+  // change needs the input restarted (which does reset detection, so it is
+  // reserved for the one case that cannot be live-applied).
+  const handleAudioSettingsChange = (patch: Partial<AudioSettings>) => {
+    const engine = engineRef.current;
+    setAudioSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveAudioSettings(next);
+      return next;
+    });
+    engine?.updateAudioSettings(patch);
+    if (patch.deviceId !== undefined && !isSimulating && isRunning && engine) {
+      setIsInitializing(true);
+      engine.startMicrophone(patch.deviceId);
+      setTimeout(() => {
+        setIsInitializing(false);
+      }, (patch.warmUpDelay ?? audioSettings.warmUpDelay) * 1000);
+    }
+    if (patch.autoFilter === true && isRunning && engine) {
+      engine.startAutoCalibration();
+    }
+  };
+
+  const handleResetAudioSettings = () => {
+    const engine = engineRef.current;
+    const deviceChanged = audioSettings.deviceId !== DEFAULT_AUDIO_SETTINGS.deviceId;
+    setAudioSettings(DEFAULT_AUDIO_SETTINGS);
+    saveAudioSettings(DEFAULT_AUDIO_SETTINGS);
+    engine?.updateAudioSettings(DEFAULT_AUDIO_SETTINGS);
+    // The input device is the one setting that cannot be applied to a live
+    // stream, so a reset that changes it has to restart the mic.
+    if (deviceChanged && !isSimulating && isRunning && engine) {
+      setIsInitializing(true);
+      engine.startMicrophone(DEFAULT_AUDIO_SETTINGS.deviceId);
+      setTimeout(() => setIsInitializing(false), DEFAULT_AUDIO_SETTINGS.warmUpDelay * 1000);
     }
   };
 
@@ -937,7 +961,8 @@ export default function App() {
         isOpen={isAudioModalOpen}
         onClose={() => setIsAudioModalOpen(false)}
         settings={audioSettings}
-        onSaveSettings={handleSaveAudioSettings}
+        onChange={handleAudioSettingsChange}
+        onReset={handleResetAudioSettings}
         currentRms={currentRms}
         currentPeak={currentPeak}
         adaptiveThreshold={adaptiveThreshold}

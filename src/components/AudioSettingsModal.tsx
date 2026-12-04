@@ -6,13 +6,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { AudioSettings, SensorProfile } from '../types/timegrapher';
+import { dbToGain, gainToDb } from '../services/audioSettingsStore';
 import { X, Mic, Sliders, Volume2, Sparkles } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   settings: AudioSettings;
-  onSaveSettings: (settings: AudioSettings) => void;
+  /** Apply one changed field immediately (the modal has no Save button). */
+  onChange: (patch: Partial<AudioSettings>) => void;
+  onReset: () => void;
   currentRms: number;
   currentPeak: number;
   adaptiveThreshold: number;
@@ -24,19 +27,15 @@ export const AudioSettingsModal: React.FC<Props> = ({
   isOpen,
   onClose,
   settings,
-  onSaveSettings,
+  onChange,
+  onReset,
   currentRms,
   currentPeak,
   adaptiveThreshold,
   snrDb,
   sensorProfile,
 }) => {
-  const [localSettings, setLocalSettings] = useState<AudioSettings>(settings);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
-
-  useEffect(() => {
-    setLocalSettings(settings);
-  }, [settings]);
 
   useEffect(() => {
     if (isOpen) {
@@ -49,12 +48,8 @@ export const AudioSettingsModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const handleSave = () => {
-    onSaveSettings(localSettings);
-    onClose();
-  };
-
   // Convert linear peak to percentage for VU meter
+  const gainDb = Math.round(gainToDb(settings.gainMultiplier));
   const peakPct = Math.min(100, Math.round(currentPeak * 100));
   // The bar clamps at 100 %, so a clipped input (peak 1.03) used to look
   // exactly like a loud-but-clean one. A clipped click has a flat top, which
@@ -63,7 +58,7 @@ export const AudioSettingsModal: React.FC<Props> = ({
   const clipping = currentPeak >= 0.99;
   const threshPct = Math.min(
     100,
-    Math.round((localSettings.autoThreshold ? adaptiveThreshold : localSettings.sensitivityThreshold) * 100)
+    Math.round((settings.autoThreshold ? adaptiveThreshold : settings.sensitivityThreshold) * 100)
   );
 
   return (
@@ -174,8 +169,8 @@ export const AudioSettingsModal: React.FC<Props> = ({
               MICROPHONE / PIEZO AUDIO INTERFACE
             </label>
             <select
-              value={localSettings.deviceId}
-              onChange={(e) => setLocalSettings({ ...localSettings, deviceId: e.target.value })}
+              value={settings.deviceId}
+              onChange={(e) => onChange({ deviceId: e.target.value })}
               className="w-full bg-[#fdfcf9] border border-[#d6ccbb] rounded-lg px-2.5 py-1.5 text-xs text-stone-900 font-mono focus:outline-none focus:border-[#78350f]"
             >
               <option value="default">System Default Input</option>
@@ -190,43 +185,54 @@ export const AudioSettingsModal: React.FC<Props> = ({
             </p>
           </div>
 
-          {/* Piezo Boost & Gain Multiplier */}
+          {/* Piezo Boost, expressed in dB like any audio gain stage */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs font-mono">
-              <span className="text-stone-700 font-semibold">Piezo Pre-Amp Boost:</span>
-              <span className="text-[#92400e] font-bold">{localSettings.gainMultiplier}</span>
+              <span className="text-stone-700 font-semibold">Input Gain:</span>
+              <span className="text-[#92400e] font-bold">
+                {gainDb > 0 ? '+' : ''}
+                {gainDb} dB
+                <span className="ml-1.5 font-normal text-stone-500">
+                  (×{settings.gainMultiplier < 10
+                    ? settings.gainMultiplier.toFixed(2)
+                    : Math.round(settings.gainMultiplier)})
+                </span>
+              </span>
             </div>
             <input
               type="range"
-              min="1"
-              max="5000"
-              step="1"
-              value={localSettings.gainMultiplier}
-              onChange={(e) =>
-                setLocalSettings({ ...localSettings, gainMultiplier: parseInt(e.target.value, 10) })
-              }
+              min={-40}
+              max={74}
+              step={1}
+              value={gainDb}
+              onChange={(e) => onChange({ gainMultiplier: dbToGain(parseInt(e.target.value, 10)) })}
               className="w-full accent-[#b45309] cursor-pointer"
             />
             <div className="flex justify-between text-[10px] font-mono text-stone-400">
-              <span>Min</span>
-              <span>Max</span>
+              <span>−40 dB</span>
+              <span>0 dB (unity)</span>
+              <span>+74 dB</span>
             </div>
+            <p className="text-[10px] text-stone-500 font-mono">
+              Live input only; recordings are normalised to a fixed peak. Watch the meter —
+              if the peak sits above 80 % or shows CLIP, come down a few dB.
+            </p>
           </div>
 
           {/* Escapement Bandpass Filter */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs font-mono">
               <span className="text-stone-700 font-semibold">Escapement Pallet Strike Filter:</span>
-              <span className="text-[#92400e] font-bold">{localSettings.bandPassFreq} Hz</span>
+              <span className="text-[#92400e] font-bold">{settings.bandPassFreq} Hz</span>
             </div>
             <input
               type="range"
               min="2000"
               max="16000"
               step="250"
-              value={localSettings.bandPassFreq}
+              value={settings.bandPassFreq}
               onChange={(e) =>
-                setLocalSettings({ ...localSettings, bandPassFreq: parseInt(e.target.value, 10) })
+                onChange({ bandPassFreq: parseInt(e.target.value, 10) })
               }
               className="w-full accent-[#b45309] cursor-pointer"
             />
@@ -242,8 +248,8 @@ export const AudioSettingsModal: React.FC<Props> = ({
             <label className="flex cursor-pointer items-center gap-1.5 text-[10px] font-mono text-stone-600">
               <input
                 type="checkbox"
-                checked={localSettings.autoFilter}
-                onChange={(e) => setLocalSettings({ ...localSettings, autoFilter: e.target.checked })}
+                checked={settings.autoFilter}
+                onChange={(e) => onChange({ autoFilter: e.target.checked })}
                 className="accent-[#78350f]"
               />
               match the filter to the input automatically (≈7 s sweep at start)
@@ -260,16 +266,16 @@ export const AudioSettingsModal: React.FC<Props> = ({
           <div className="space-y-1">
             <div className="flex justify-between text-xs font-mono">
               <span className="text-stone-700 font-semibold">Bench Rumble Highpass Cutoff:</span>
-              <span className="text-[#92400e] font-bold">{localSettings.highPassCutoff} Hz</span>
+              <span className="text-[#92400e] font-bold">{settings.highPassCutoff} Hz</span>
             </div>
             <input
               type="range"
               min="200"
               max="2000"
               step="50"
-              value={localSettings.highPassCutoff}
+              value={settings.highPassCutoff}
               onChange={(e) =>
-                setLocalSettings({ ...localSettings, highPassCutoff: parseInt(e.target.value, 10) })
+                onChange({ highPassCutoff: parseInt(e.target.value, 10) })
               }
               className="w-full accent-[#b45309] cursor-pointer"
             />
@@ -289,8 +295,8 @@ export const AudioSettingsModal: React.FC<Props> = ({
               </label>
               <input
                 type="checkbox"
-                checked={localSettings.autoThreshold}
-                onChange={(e) => setLocalSettings({ ...localSettings, autoThreshold: e.target.checked })}
+                checked={settings.autoThreshold}
+                onChange={(e) => onChange({ autoThreshold: e.target.checked })}
                 className="w-4 h-4 accent-[#b45309] rounded cursor-pointer"
               />
             </div>
@@ -298,12 +304,12 @@ export const AudioSettingsModal: React.FC<Props> = ({
               Automatically tracks ambient background noise and floats the trigger 3.2x above noise floor.
             </p>
 
-            {!localSettings.autoThreshold && (
+            {!settings.autoThreshold && (
               <div className="space-y-1 pt-1.5 border-t border-[#ded5c5]">
                 <div className="flex justify-between text-xs font-mono">
                   <span className="text-stone-700">Manual Sensitivity:</span>
                   <span className="text-amber-800 font-bold">
-                    {(localSettings.sensitivityThreshold * 100).toFixed(0)}%
+                    {(settings.sensitivityThreshold * 100).toFixed(0)}%
                   </span>
                 </div>
                 <input
@@ -311,9 +317,9 @@ export const AudioSettingsModal: React.FC<Props> = ({
                   min="0.02"
                   max="0.6"
                   step="0.01"
-                  value={localSettings.sensitivityThreshold}
+                  value={settings.sensitivityThreshold}
                   onChange={(e) =>
-                    setLocalSettings({ ...localSettings, sensitivityThreshold: parseFloat(e.target.value) })
+                    onChange({ sensitivityThreshold: parseFloat(e.target.value) })
                   }
                   className="w-full accent-[#b45309] cursor-pointer"
                 />
@@ -325,23 +331,20 @@ export const AudioSettingsModal: React.FC<Props> = ({
         {/* Modal Footer */}
         <div className="flex items-center justify-between px-5 py-3 bg-[#faf7f0] border-t border-[#ded5c5]">
           <button
-            onClick={() => setLocalSettings({ ...settings })}
+            onClick={onReset}
             className="text-xs font-mono text-stone-600 hover:text-stone-900"
           >
             Reset Defaults
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-mono text-stone-500">
+              Changes save automatically
+            </span>
             <button
               onClick={onClose}
-              className="px-3 py-1 text-xs font-mono text-stone-600 hover:text-stone-900"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
               className="px-4 py-1.5 text-xs font-mono font-bold bg-[#78350f] text-white hover:bg-[#5c2b0c] rounded-lg shadow-xs transition"
             >
-              Save & Apply
+              Done
             </button>
           </div>
         </div>

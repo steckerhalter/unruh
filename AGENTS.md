@@ -169,7 +169,11 @@ meter immediately — the panel is the only way to judge gain on a live input.
 
 Only a **device change** restarts the input (`startMicrophone` resets the
 detector and therefore disturbs a running capture); everything else goes
-through `updateAudioSettings` on the live nodes. Gain is shown in **dB**
+through `updateAudioSettings` on the live nodes. Because the chosen input is
+remembered, `startMicrophone` retries the system default when an explicit
+`deviceId` fails (unplugged interface, rotated id, new session) and reports it
+through `onDeviceFallback` so the stored choice is corrected — otherwise a
+stale id made the app refuse to start at all. Gain is shown in **dB**
 (`gainMultiplier = 10^(dB/20)`, slider −40…+74 dB) because that is how an audio
 chain is judged; the multiplier stays visible next to it. The gain applies to
 the live input only — recordings are normalised to a fixed peak in

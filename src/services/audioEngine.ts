@@ -53,6 +53,9 @@ export class AudioEngine {
   public onLevel?: (rms: number, peak: number) => void;
   public onAutoBphDetected?: (detectedBph: BphOption) => void;
   public onSensorProfile?: (profile: SensorProfile) => void;
+  /** Fired when a remembered input device is unavailable and the engine fell
+   *  back to the system default, so the app can correct its stored choice. */
+  public onDeviceFallback?: (deviceId: string) => void;
   public onAcousticSignature?: (signature: AcousticSignature) => void;
 
   // Initial state derived from central defaults
@@ -241,16 +244,30 @@ export class AudioEngine {
 
       const activeDeviceId = deviceId || this.audioSettings.deviceId;
 
-      const constraints: MediaStreamConstraints = {
-        audio: {
-          deviceId: activeDeviceId && activeDeviceId !== 'default' ? { exact: activeDeviceId } : undefined,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      };
+      const audioConstraints = (id: string | undefined): MediaTrackConstraints => ({
+        deviceId: id && id !== 'default' ? { exact: id } : undefined,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      });
 
-      this.mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+      try {
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints(activeDeviceId),
+        });
+      } catch (err) {
+        // A remembered device can be gone: unplugged interface, a rotated
+        // device id after a permission reset, or a different browser session.
+        // Without this fallback the app refused to start at all ("could not
+        // access audio input"), which is worse than forgetting the choice.
+        if (!activeDeviceId || activeDeviceId === 'default') throw err;
+        console.warn('Preferred input unavailable, falling back to default:', err);
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints('default'),
+        });
+        this.audioSettings.deviceId = 'default';
+        this.onDeviceFallback?.('default');
+      }
       this.sourceNode = this.audioCtx.createMediaStreamSource(this.mediaStream);
 
       const now = this.audioCtx.currentTime;

@@ -161,6 +161,16 @@ export default function App() {
       setSensorProfile(profile);
     };
 
+    // A remembered input that has gone away falls back to the system default;
+    // keep the stored choice in step so the next start does not retry it.
+    engine.onDeviceFallback = (deviceId) => {
+      setAudioSettings((prev) => {
+        const next = { ...prev, deviceId };
+        saveAudioSettings(next);
+        return next;
+      });
+    };
+
     engine.onAcousticSignature = (sig) => {
       const match = globalWatchFingerprinter.matchSignature(sig);
       setFingerprintMatch(match);

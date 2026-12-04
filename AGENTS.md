@@ -297,16 +297,18 @@ and beat errors within the table above. The exceptions are worth knowing:
   The 06:39 and dial-down takes of the same watch are clean (2.2 and 1.7 ms).
   Treat it as a mid-adjustment sample, not a regression target.
 
-**XLR mic input, not a chamber (Emilia AS1361, 4 Dec 2026)** — a Behringer
-mic-input recording hits a different problem: the hum, not the clock, is what
-the detector hears. 50 Hz + 150 Hz + ~1 kHz harmonics sit some 20 dB above the
-clicks; after the 750 Hz high-pass the *hum spikes* are ~0.018 while the real
-escapement clicks are buried under them (~0.004) and every audible event has a
-20-40 ms ring-down, so nothing survives the 4.5 kHz band-pass (raw peak 0.050,
-filtered peak 0.011 — below the 0.02 gate). Detection is impossible at **every**
-pallet setting from 3 to 4.5 kHz (9-17 beats in 62 s). A ground-loop fix
-(40-50 dB at 50 Hz) is the prerequisite. Watch for a similar case: when the
-input's peak is a hum harmonic, no filter/BPH setting will rescue it.
+**XLR mic input, not a chamber (Emilia AS1361, 4 Dec 2026)** — this take is
+quiet (raw peak 0.050, −26 dBFS) with a steady 50 Hz hum floor plus 150 Hz and
+~1 kHz harmonics. The hum does *not* block detection once the level is right:
+with enough gain it measures **18,000 bph / 1.4 ms / +26 s/d / ~175°**, 305 of
+305 beats. The first audit called it unmeasurable, which was wrong — the real
+cause was `startRecording` normalising to a 0.7 peak with a **4× cap**, so the
+file arrived at 0.2 peak and never crossed the gate (every pallet setting then
+"failed"). The cap is now 100× (+40 dB), which brings anything down to peak
+0.007 to full scale; the take detects with no manual gain at all.
+
+Lesson recorded: when a recording will not detect, check the level the
+*recording path* delivers (peak after normalisation), not just the filter.
 
 Before this audit the filter values were hard-coded (2200/3600 on the mic path,
 400 with no band-pass on the simulator path), so the pallet-filter slider had

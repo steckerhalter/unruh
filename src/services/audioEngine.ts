@@ -1573,8 +1573,14 @@ export class AudioEngine {
           if (v > peak) peak = v;
         }
       }
+      // Bring every file to the same peak so the detector sees the same
+      // level no matter how hot it was captured. The cap only guards against
+      // amplifying near-silence; 4x was far too tight: a Behringer mic-input
+      // take at peak 0.050 needs 14x to reach the target and only got 4x, so
+      // it arrived at 0.2 and never triggered (4 Dec 2026). 100x (+40 dB)
+      // covers anything down to peak 0.007, which is already noise-limited.
       const TARGET_PEAK = 0.7;
-      const norm = peak > 0 ? Math.min(4, TARGET_PEAK / peak) : 1;
+      const norm = peak > 0 ? Math.min(100, TARGET_PEAK / peak) : 1;
 
       const playbackGain = this.audioCtx.createGain();
       playbackGain.gain.setValueAtTime(norm, this.audioCtx.currentTime);

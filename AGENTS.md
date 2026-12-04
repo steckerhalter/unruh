@@ -227,8 +227,9 @@ not absolute truth.
 The three Farren AS1803 rows were added from the 29 Nov 2026 audit and the
 Emilia row from the 4 Dec recording (both via the recordings path at 750/4500);
 the rest are the original dial-up app readings. The Emilia take is the reference
-for the **piezo into a Behringer mic preamp** chain (≈50 dB SNR in the app),
-which is the best front end measured so far.
+for the bench chain — a custom full-contact piezo clamp into a **Behringer
+U-Phoria UMC22** XLR mic input with the preamp fully up (≈50 dB SNR in the app,
+the best front end measured so far; app-side gain is only a trim).
 
 The beat-error anchor reads ~1–2 ms high on a few watches (e.g. Certina,
 Pobeda); for stud adjustments, compare changes on the same watch/position, not

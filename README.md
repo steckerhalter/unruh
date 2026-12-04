@@ -18,7 +18,7 @@ Webapp: https://steckerhalter.github.io/unruh/
 ## ✨ Features
 
 - **📊 Live Rate Oscilloscope:** Real-time rate trend visualization equipped with continuous moving-average smoothing, customizable observation windows ($15\text{s}$ to $1\text{h}$), and dynamic 5-second scale auto-locking.
-- **🎧 Acoustic DSP Engine:** Multi-stage signal filtering pipeline featuring a high-pass filter, 5 kHz bandpass isolation, dynamic noise gating, and adaptive threshold peak detection.
+- **🎧 Acoustic DSP Engine:** Multi-stage signal filtering pipeline featuring a configurable high-pass filter, a 2–16 kHz pallet band-pass (default 4.5 kHz), dynamic noise gating, and adaptive threshold peak detection.
 - **🔍 Movement Diagnostics:** Instant live calculations for:
   - **Daily Rate Error ($\text{s/d}$):** Instantaneous and windowed average rate drift.
   - **Beat Error ($\text{ms}$):** Symmetry calculation between tick and tock impulse intervals.
@@ -34,8 +34,32 @@ Webapp: https://steckerhalter.github.io/unruh/
 2. **Attach Microphone:** Clamp your piezo microphone firmly to the watch case, crown, or movement holder.
 3. **Select Lift Angle:** Set the balance lift angle to match your watch caliber's specification (default is $52^{\circ}$).
 4. **Start Live Mic:** Click **Live Mic** to initialize audio stream capture.
-5. **Adjust Sensitivity:** If necessary, adjust the pre-amp boost until distinct tick/tock peaks are registered without false triggers.
+5. **Adjust Input Gain:** Raise the gain (shown in dB) until the level meter peaks at 60–80 %; if it shows **CLIP**, come down. The trigger then follows the noise floor automatically.
 6. **Observe Trace:** Allow the rate oscilloscope 15–30 seconds to establish a stable rate trend line.
+
+---
+
+## 🎛️ Reference setup (the bench chain)
+
+The reference recordings in `public/recordings/` and the live measurements on
+the bench were made with this chain:
+
+- **Audio interface:** Behringer U-Phoria UMC22 (USB, 48 kHz)
+- **Sensor:** a custom-built **full-contact piezo clamp**, plugged into the
+  UMC22's **XLR mic input**
+- **Gain:** the UMC22 microphone preamp turned **fully up**; the app's *Input
+  Gain* is only a trim on top of it. Set it so the level meter peaks at 60–80 %
+  and never shows **CLIP**.
+- **Measured SNR:** ≈50 dB, which is the practical limit of this chain.
+
+`Emilia AS1361 dial-down` in `public/recordings/` is the reference take for this
+setup: 18,000 bph, 1.4 ms beat error, +26 s/d. The older recordings in the same
+folder were made with a chamber-style recorder (acoustic, through air), so their
+levels and noise floors are not directly comparable — which is why the app
+normalises every recording to the same peak before analysis.
+
+Everyday use only needs *Live Mic* and one gain setting; the rest of the
+calibration panel is for matching the pallet filter to a different sensor.
 
 ---
 

@@ -52,7 +52,7 @@ export const OscilloscopeRateTrend: React.FC<Props> = ({
   const [yScaleMode] = useState<YScaleMode>('auto-lock');
   // A timegrapher trace is normally averaged; raw per-beat rate is dominated
   // by the fact that one beat is only ~0.2 s (1 ms of jitter = 430 s/d).
-  const [isSmoothed, setIsSmoothed] = useState<boolean>(true);
+  const [isSmoothed, setIsSmoothed] = useState<boolean>(false);
   const [hoverPoint, setHoverPoint] = useState<{ x: number; y: number; measurement: BeatMeasurement } | null>(null);
 
   // Auto-lock bounds: recalculates and locks strictly every 5 seconds

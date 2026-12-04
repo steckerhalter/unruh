@@ -222,9 +222,13 @@ not absolute truth.
 | Farren AS1803 dial-down | 18,000 | +256 | 1.7 |
 | Farren AS1803 dial-up 06:39 | 18,000 | −93 | 2.2 |
 | Farren AS1803 dial-up 07:32 | 18,000 | +122 | 23.0 (bad take, see audit below) |
+| Emilia AS1361 (piezo → Behringer preamp) | 18,000 | +26 | 1.4 |
 
-The three Farren AS1803 rows were added from the 29 Nov 2026 audit (recordings
-path at 750/4500); the rest are the original dial-up app readings.
+The three Farren AS1803 rows were added from the 29 Nov 2026 audit and the
+Emilia row from the 4 Dec recording (both via the recordings path at 750/4500);
+the rest are the original dial-up app readings. The Emilia take is the reference
+for the **piezo into a Behringer mic preamp** chain (≈50 dB SNR in the app),
+which is the best front end measured so far.
 
 The beat-error anchor reads ~1–2 ms high on a few watches (e.g. Certina,
 Pobeda); for stud adjustments, compare changes on the same watch/position, not

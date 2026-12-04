@@ -8,6 +8,9 @@
   re-encodes of the ad screenshots; the full-quality originals live outside the
   repo, so re-crop from those rather than from these if you ever need more
   detail.
+- **`images/thumbs/`** — one **160×160 thumbnail per watch**, `<name>.jpg`, used
+  in the Photo column of the index. Square crop of the dial/case, JPEG quality
+  78. A row without a thumbnail shows `—` until a photo exists.
 
 This folder records **watches**, not app **profiles**. Profiles are still only
 created by "+ Name Watch" in the app; nothing here is imported automatically.
@@ -32,9 +35,11 @@ created by "+ Name Watch" in the app; nothing here is imported automatically.
   regression reference — if a watch is re-measured, update both or they drift.
 - **Recordings** live in `public/recordings/` and are untracked by git; match
   them by watch name and date. `AGENTS.md` maps each file to its expected result.
-- **IDs** are assigned in order. W1 is the first purchase recorded here; W2–W13
-  were already in the collection, so they are alphabetical and have no
-  acquisition date or price (those were never recorded).
+- **IDs** are assigned in order and never reused. W1 is the first purchase
+  recorded here; W2–W13 were already in the collection, so they are
+  alphabetical and have no acquisition date or price (those were never
+  recorded). A skipped number (W14) means a watch was evaluated but not
+  acquired — it stays out of the ledger by design.
 - **A row without a `<name>.md` file** is normal: it means the table row is all
   there is to say for now. Add a sheet when the watch gets photos, a purchase
   story or per-position measurements.
@@ -69,5 +74,6 @@ inventory.
    apply yet rather than leaving them as filler.
 3. Put the photos in `images/` as `<name>-<view>.jpg` (JPEG quality 70 keeps
    them ~10× smaller than the screenshots with the engraving still readable).
-4. Record the take in the Details column whenever you measure, so the rate and
+4. Add the **thumbnail** `images/thumbs/<name>.jpg` (160×160, quality ~78).
+5. Record the take in the Details column whenever you measure, so the rate and
    beat-error numbers in the table stay traceable to a recording.

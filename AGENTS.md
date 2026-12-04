@@ -275,6 +275,17 @@ and beat errors within the table above. The exceptions are worth knowing:
   The 06:39 and dial-down takes of the same watch are clean (2.2 and 1.7 ms).
   Treat it as a mid-adjustment sample, not a regression target.
 
+**XLR mic input, not a chamber (Emilia AS1361, 4 Dec 2026)** — a Behringer
+mic-input recording hits a different problem: the hum, not the clock, is what
+the detector hears. 50 Hz + 150 Hz + ~1 kHz harmonics sit some 20 dB above the
+clicks; after the 750 Hz high-pass the *hum spikes* are ~0.018 while the real
+escapement clicks are buried under them (~0.004) and every audible event has a
+20-40 ms ring-down, so nothing survives the 4.5 kHz band-pass (raw peak 0.050,
+filtered peak 0.011 — below the 0.02 gate). Detection is impossible at **every**
+pallet setting from 3 to 4.5 kHz (9-17 beats in 62 s). A ground-loop fix
+(40-50 dB at 50 Hz) is the prerequisite. Watch for a similar case: when the
+input's peak is a hum harmonic, no filter/BPH setting will rescue it.
+
 Before this audit the filter values were hard-coded (2200/3600 on the mic path,
 400 with no band-pass on the simulator path), so the pallet-filter slider had
 no lasting effect and the piezo file could not be measured at all.

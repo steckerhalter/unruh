@@ -1,7 +1,26 @@
 # AGENTS.md — Unruh
 
-Browser-based mechanical watch timegrapher. React 19 + Vite 8 + TypeScript +
-Tailwind 4, PWA, deployed to GitHub Pages under `/unruh/`.
+This file serves both as a basis for all kind of watch-related activities for
+the user. That is why an inventory of watches is kept in this folder and social
+media presence is reflected on what is going on here.
+
+The project is open source and hosted at https://github.com/steckerhalter/unruh
+When personal information is added to this project, it needs to be reviewed before
+it is published for the public.
+
+The interaction with the user should loosely follow these basic steps:
+
+1. read the input and form a reading of what was meant.
+2. state that reading — and what you'd do with it — in a line or two.
+3. wait for confirmation or correction.
+4. once accepted, the reading is settled for the task: carry on.
+5. prefer review; when unsure whether a review is needed, review.
+6. don't re-open what was already accepted.
+
+## The App
+
+Unruh itself is aBrowser-based mechanical watch timegrapher. React 19 + Vite 8 +
+TypeScript + Tailwind 4, PWA, deployed to GitHub Pages under `/unruh/`.
 
 The app listens to a watch through a microphone/piezo (or plays a recording)
 and reports **rate (s/d)**, **beat error (ms)**, **amplitude (°)**, **BPH**, and
@@ -402,6 +421,7 @@ Off by default. Toggle it in **Calibration & Filter → Capture**.
 
 ## Style
 
+- The agent should not commit changes
 - TypeScript, 2-space indent, single quotes, semicolons; React function
   components; Tailwind utility classes.
 - Comments should explain **why** a non-obvious choice exists (the DSP file is
